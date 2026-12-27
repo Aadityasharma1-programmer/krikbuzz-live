@@ -1,4 +1,0 @@
-{"name":"krikbuzz-live","version":"1.0.0","type":"module",
-"engines":{"node":">=22.13"},
-"scripts":{"start":"node server.js","test":"node --test test/cricket.test.js","load":"node test/load.js"},
-"dependencies":{"bcryptjs":"^3.0.2","express":"^5.1.0","jsonwebtoken":"^9.0.2","ws":"^8.18.0"}}

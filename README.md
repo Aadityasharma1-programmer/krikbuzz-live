@@ -123,3 +123,16 @@ AI keys are optional. When no provider is configured, deterministic fallbacks ar
 - Match answers use stored match data for numbers rather than asking the AI to fabricate statistics.
 - Unsupported match questions are refused.
 - Redis-backed Pub/Sub and sliding-window rate limiting can be enabled for multi-instance deployments.
+
+## Deploy to Vercel (Frontend)
+
+Deploy `apps/web` to Vercel:
+
+1. Import this repository into Vercel.
+2. Set **Root Directory** to `apps/web`.
+3. Keep default build/install overrides empty — [`apps/web/vercel.json`](apps/web/vercel.json) automatically installs workspace dependencies from the repo root and builds `@krikbuzz/shared` before `@krikbuzz/web`.
+4. Add environment variables:
+   - `NEXT_PUBLIC_API_URL` (e.g. `https://your-api.railway.app`)
+   - `NEXT_PUBLIC_WS_URL` (e.g. `wss://your-api.railway.app`)
+
+Deploy `apps/api` separately on a persistent Node.js host (Railway, Render, Fly.io, or Docker) because the match simulator and WebSocket server require a long-running process.

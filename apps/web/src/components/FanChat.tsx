@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { MessageSquare, Send, ShieldAlert } from 'lucide-react';
+import type { ChatMessageDTO } from '@krikbuzz/shared';
 import { apiRequest, ApiError } from '@/lib/api';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useMatchStore } from '@/store/useMatchStore';
@@ -11,6 +12,7 @@ import { formatTime } from '@/lib/utils';
 export function FanChat({ matchId }: { matchId: string }) {
   const { token, user, clearSession } = useAuthStore();
   const chat = useMatchStore((s) => s.chat);
+  const appendChat = useMatchStore((s) => s.appendChat);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,11 +29,12 @@ export function FanChat({ matchId }: { matchId: string }) {
     setSending(true);
     setError(null);
     try {
-      await apiRequest(`/api/matches/${matchId}/chat`, {
+      const created = await apiRequest<ChatMessageDTO>(`/api/matches/${matchId}/chat`, {
         method: 'POST',
         token,
         body: { text: trimmed },
       });
+      appendChat(created);
       setText('');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {

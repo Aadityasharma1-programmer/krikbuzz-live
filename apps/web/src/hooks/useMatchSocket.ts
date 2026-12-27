@@ -69,11 +69,17 @@ export function useMatchSocket(matchId = 'demo') {
         if (disposedRef.current) return;
         try {
           const currentLastSeq = useMatchStore.getState().lastSeq;
-          const res = await apiRequest<{ balls: BallEvent[] }>(
-            `/api/matches/${matchId}/balls?since=${currentLastSeq}`
-          );
+          const [ballsRes, chatRes, boardRes] = await Promise.all([
+            apiRequest<{ balls: BallEvent[] }>(
+              `/api/matches/${matchId}/balls?since=${currentLastSeq}`
+            ),
+            apiRequest<{ messages: ChatMessageDTO[] }>(`/api/matches/${matchId}/chat`),
+            apiRequest<{ leaderboard: LeaderboardEntry[] }>(`/api/matches/${matchId}/leaderboard`),
+          ]);
           const st = useMatchStore.getState();
-          for (const b of res.balls) st.applyBall(b);
+          for (const b of ballsRes.balls) st.applyBall(b);
+          for (const m of chatRes.messages) st.appendChat(m);
+          st.setLeaderboard(boardRes.leaderboard);
         } catch {
           // ignore transient poll errors
         }

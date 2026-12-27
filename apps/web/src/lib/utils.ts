@@ -6,11 +6,15 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '') || 'http://localhost:4000';
+  (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000').trim().replace(/\/+$/, '');
 
-export const WS_BASE_URL =
-  process.env.NEXT_PUBLIC_WS_URL?.replace(/\/$/, '') ||
-  API_BASE_URL.replace(/^http/, 'ws');
+const rawWsBase = (process.env.NEXT_PUBLIC_WS_URL || '').trim() || API_BASE_URL;
+
+export const WS_BASE_URL = rawWsBase
+  .replace(/^https:\/\//i, 'wss://')
+  .replace(/^http:\/\//i, 'ws://')
+  .replace(/\/ws\/?$/i, '')
+  .replace(/\/+$/, '');
 
 export function formatTime(iso: string): string {
   try {

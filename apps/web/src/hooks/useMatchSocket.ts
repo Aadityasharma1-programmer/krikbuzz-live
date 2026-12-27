@@ -61,14 +61,46 @@ export function useMatchSocket(matchId = 'demo') {
       }
     }
 
+    let fallbackPollTimer: ReturnType<typeof setInterval> | null = null;
+
+    function startFallbackPolling() {
+      if (fallbackPollTimer || disposedRef.current) return;
+      fallbackPollTimer = setInterval(async () => {
+        if (disposedRef.current) return;
+        try {
+          const currentLastSeq = useMatchStore.getState().lastSeq;
+          const res = await apiRequest<{ balls: BallEvent[] }>(
+            `/api/matches/${matchId}/balls?since=${currentLastSeq}`
+          );
+          const st = useMatchStore.getState();
+          for (const b of res.balls) st.applyBall(b);
+        } catch {
+          // ignore transient poll errors
+        }
+      }, 2500);
+    }
+
+    function stopFallbackPolling() {
+      if (fallbackPollTimer) {
+        clearInterval(fallbackPollTimer);
+        fallbackPollTimer = null;
+      }
+    }
+
     function connectWs() {
       if (disposedRef.current) return;
       const currentLastSeq = useMatchStore.getState().lastSeq;
-      const ws = new WebSocket(`${WS_BASE_URL}/ws?matchId=${encodeURIComponent(matchId)}&since=${currentLastSeq}`);
+      let wsBase = WS_BASE_URL;
+      if (typeof window !== 'undefined' && window.location.protocol === 'https:' && wsBase.startsWith('ws://')) {
+        wsBase = wsBase.replace(/^ws:\/\//i, 'wss://');
+      }
+      const wsUrl = `${wsBase}/ws?matchId=${encodeURIComponent(matchId)}&since=${currentLastSeq}`;
+      const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
 
       ws.onopen = () => {
         if (disposedRef.current) return;
+        stopFallbackPolling();
         useMatchStore.getState().setConnection('live');
       };
 
@@ -106,10 +138,12 @@ export function useMatchSocket(matchId = 'demo') {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (disposedRef.current) return;
+        console.warn('[Krikbuzz WS] Closed:', event.code, event.reason || '(no reason)', wsUrl);
         useMatchStore.getState().setConnection('reconnecting');
-        reconnectTimerRef.current = setTimeout(connectWs, 1200);
+        startFallbackPolling();
+        reconnectTimerRef.current = setTimeout(connectWs, 1500);
       };
 
       ws.onerror = () => {
@@ -121,6 +155,7 @@ export function useMatchSocket(matchId = 'demo') {
 
     return () => {
       disposedRef.current = true;
+      stopFallbackPolling();
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
       if (wsRef.current) {
         wsRef.current.close();
